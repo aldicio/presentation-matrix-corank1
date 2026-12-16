@@ -1,152 +1,227 @@
 ///////////////////////////////////////////////////////////////////////////////
-version="$Id: prescorank1.lib 2016-10-02 $";
-category="Commutative Algebra";
+version="$Id: prescorank1.lib 2026-12-15 $";
+category="Singularity Theory, Commutative Algebra";
 info="
-LIBRARY:  prescorank1.lib   Compute presentation matrix of corank 1 map from C^n to C^n
-AUTHORS:  Aldicio Jose Miranda,     aldicio@gmail.com,
+LIBRARY:  prescorank1.lib   Presentation matrix of a corank 1 map germ
+                                 C^n -> C^n restricted to its critical set,
+                                 by polynomial division (no Groebner bases)
 
+AUTHORS:  Aldicio Jose Miranda,     aldicio@gmail.com
+
+OVERVIEW:
+  Let the source ring have the variables x_1,...,x_(n-1), z (z is any one of
+  them) and let
+       f = (x_1, ..., x_(n-1), g) : (C^n,0) -> (C^n,0)
+  be a corank 1 map germ: the first n-1 components of f are n-1 distinct
+  variables of the source ring (in any order), and z is the remaining
+  variable. Let X = V(J) be the critical set of f, J = det(jacob(f)), and
+  assume that f is in pre-normal form: up to a nonzero constant c, J is a
+  monic polynomial in z,
+       J = c z^d + sum_(j<d) a_j(x) z^j,   a_j(0) = 0,   d >= 1.
+  Then O_X = C{x}[z]/(J) is free over C{x} with basis 1, z, ..., z^(d-1),
+  and z^d = Iz mod J with Iz = -(J - c z^d)/c. The relation for the
+  generator z^(r-1) is the remainder of the division of -g z^(r-1) by J in
+  z: each power c z^m with m >= d is replaced by c z^(m-d) Iz. Only
+  polynomial arithmetic and coeffs are used. F_0 of the matrix (its
+  determinant) is the discriminant of f.
+  The result is a d x d matrix of the target ring; each COLUMN is a relation
+       Y z^(r-1) + sum_c A[r,c](x) z^(c-1) = 0  mod J,
+  where Y is the last variable of the target ring (same convention as
+  presmatrixG10.lib).
 
 PROCEDURES:
-  prescorank1(ideal f);  Compute presentation matrix
- 
+  prescorank1(r, \"f\");  called in the target ring: returns the
+                              presentation matrix as a matrix of the
+                              target ring
 ";
 
-LIB "matrix.lib";
-LIB "ring.lib";
-LIB "homolog.lib";
-
-
-//-------------------------------------------------------------------------------------------------
-proc prescorank1(ideal f)
+//-----------------------------------------------------------------------------
+static proc peIsName(string t)
+// 1 if t looks like a plain identifier (letters, digits, _), 0 otherwise
 {
-option(noredefine);
- int     tTotal=timer;  int tbegin=timer;                   
- string  RSName=nameof(basering);               // name of source ring
- ideal  If=ideal(f); //If;//ideal that define f
- int sf=size(f);
- execute("setring "+RSName); //go to source ring
- int    dimF=nvars(basering);		      //dimF=dim.of source = number of vars of in source
- if(sf!=dimF)
-   {
-     ERROR("The dimensions of the source and target are not equal.Verify input!");
-   }
-
-
- poly J=det(jacob(If));//J;//print("size J=");size(J);
- ideal J1=ideal(J);
- 
- if(reduce(1,J1)==0)
-   {
-     ERROR("No singularity. Verify input!");
-   }
-
-   if(J==0)
-   {
-     ERROR("Verify input!");
-   }  
-
- ideal K=kbase(std(If+J)); int nGer=size(K);  poly Iz=J;poly IzAux=J;
-
- for (int i=1;i< dimF;i++)
-   {
-      Iz= subst(Iz,var(i),0);
-      IzAux= subst(IzAux,var(i),1);
-   }  
- 
- if(size(Iz)> 1)//avoid f of type (x,y,z5+z4+xz2+yz)
-   {
-     ERROR("The map germ ("+string(f)+") is not in pre-normal form. Verify input!");
-   }
-
- if(deg(Iz)!=deg(IzAux))
-   {
-     ERROR("The map germ ("+string(f)+") is not in pre-normal form. Verify input!");
-   }
- 
- 
-int aux1= size(coeffs(J,var(dimF))[deg(Iz)+1,1]);//avoid f of type (x,y,xz4+z4+xz+y2); Neste caso nao   possivel isolar z^3
-  
-if( aux1> 1)
-   {
-     ERROR("The map germ ("+string(f)+") is not in pre-normal form. Verify input!");
-   }
-
- int d=deg(Iz); 
-
- poly coefi = coef(Iz,var(dimF))[2,1];
- Iz= -(J-Iz)/coefi; 
- poly Izz=Iz*var(dimF); //aqui ja estou usando modulo jacobiano
- poly t=-If[dimF]+var(dimF)^d-Izz;
- matrix Pres[nGer][nGer];
-
- matrix M,N;  int sM;
-
- for (int k=1; k <= (nGer);k++)
-   {
-     M = coef(t,var(dimF));
-    sM = (size(M) div 2);
-     
-      if (deg(M[1,1])<nGer)
-          {        
-             for (int j=1;j<=sM;j++)
-                { 
-           	 Pres[k,deg(M[1,j])+1]=M[2,j];
-                } 
-	     t=t*var(dimF);
-          }
-      else
-	{
-	  t=t-M[1,1]*M[2,1]+M[2,1]*Iz;
-          k--;
-	}
-   }
+  string ok = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
+  int k;
+  if (size(t) == 0) { return(0); }
+  for (k = 1; k <= size(t); k++)
+  {
+    if (find(ok, t[k]) == 0) { return(0); }
+  }
+  return(1);
+}
 
 //-----------------------------------------------------------------------------
- string  varY; int truY; list L;
- varY="Y"; truY=0;
-
- for(int i=1; i<=dimF-1; i++)
-   {
-     L[i]=var(i);
-   }
-    for (int n=1; n<= dimF; n++)
-     {
-       for (int j=1; j<= dimF; j++)
-         {
-           if (varstr(j) == varY)
-             {
-	       truY=1;
-	       varY="Y"+string(n);
-	       break;
-	     } 
-         }
-      if (truY==0) {break;}
+static proc peDivRows(poly J, poly g, int iz)
+// basering: the source ring. J = c z^d + ..., z = var(iz), monic up to c.
+// Returns the d x d matrix A whose row r holds the coefficients of
+// z^0, ..., z^(d-1) of the remainder of -g z^(r-1) modulo J.
+{
+  poly z = var(iz);
+  matrix CJ = coeffs(J, z);
+  int d = nrows(CJ) - 1;
+  poly c = CJ[d+1,1];
+  poly Iz = -(J - c*z^d)/c;                  // z^d = Iz mod J
+  matrix A[d][d];
+  poly t = -g;
+  matrix C;
+  int r, j, m;
+  for (r = 1; r <= d; r++)
+  {
+    C = coeffs(t, z);
+    while (nrows(C) > d)                     // divide by J in z
+    {
+      m = nrows(C) - 1;
+      t = t - C[m+1,1]*z^m + C[m+1,1]*z^(m-d)*Iz;
+      C = coeffs(t, z);
+    }
+    for (j = 1; j <= nrows(C); j++) { A[r,j] = C[j,1]; }
+    t = t * z;
   }
- 
- string Tvars= string(L); 
- execute("ring RT=0,("+Tvars+","+varY+"),ds;");
- 
- matrix PM;
- execute("matrix PM[nGer][nGer]=fetch("+RSName+",Pres)");
+  return(A);
+}
 
- for(int i=1;i<=nGer;i++)
-   {
-     PM[i,i]=PM[i,i]+var(dimF);
-   }
-	print("");
-	print("//     PM");
-	print("//R^h------>R^h------>Ox------>0;  h = "+string(d)+", R = Local target ring with variables:("+Tvars+","+varY+").");
-	print("");
-	print(PM); 
-      
-	exportto(Top,RT);
-        exportto(Top,PM);
-	print("");
- 	print("//TOTAL TIME = "+string(timer-tbegin)+" sec");
-	print("");
-        print("//To access the presentation matrix PM, type:  setring RT; PM; ");
-  }      
+//-----------------------------------------------------------------------------
+proc prescorank1(def pe_A, string pe_B)
+"USAGE:   matrix PM = prescorank1(r, \"f\");  called in the TARGET ring;
+          r     = source ring, with n variables;
+          \"f\" = name of the ideal of r with the n components of the map
+                  (or an expression of r): f = (x_1,...,x_(n-1), g), where
+                  x_1,...,x_(n-1) are n-1 distinct variables of r and z is
+                  the remaining variable.
+          The target ring has n variables; the last one corresponds to g.
+RETURN:  the presentation matrix of f_*O_X, X = V(det(jacob(f))) the critical
+         set of f, as a d x d matrix of the target ring; each column is a
+         relation (same convention as presmatrixG10.lib); its determinant is
+         the discriminant of f
+NOTE:    f must be in pre-normal form: J = det(jacob(f)) = c z^d + sum_(j<d)
+         a_j(x) z^j with c a nonzero constant, a_j(0) = 0 and d >= 1. Then
+         the matrix is obtained by polynomial division by J in z (no Groebner
+         bases, no linear systems). For other germs use presmatrixG10.lib.
+         The name is looked up in r and must be defined at top level; inside
+         a proc pass the components as a string, e.g. string(f).
+EXAMPLE: example prescorank1; shows an example"
+{
+  int pe_oldticks = system("--ticks-per-sec");
+  system("--ticks-per-sec", 1000);
+  int pe_t0 = rtimer;
+  if (typeof(pe_A) != "ring" && typeof(pe_A) != "qring")
+  {
+    ERROR("first argument: the source ring");
+  }
+  def pe_RT = basering;
+  poly pe_probe = 1;                         // lives in the current ring
+  def pe_S = pe_A;
+  setring pe_S;
+  if (defined(pe_probe))
+  {
+    ERROR("prescorank1 must be called in the TARGET ring, but the current "
+          + "ring is the source ring. Define the target ring (n variables) and "
+          + "call it there, e.g.  ring R = 0,(X(1..n)),ds;"
+          + "  matrix PM = prescorank1(r, \"f\");");
+  }
+  if (peIsName(pe_B))
+  {
+    if (!defined(`pe_B`)) { ERROR("\"" + pe_B + "\" is not defined in the source ring"); }
+  }
+  execute("ideal pe_f = " + pe_B + ";");
+  int pe_n = nvars(pe_S);
+  int pe_i, pe_j, pe_r, pe_c;
+  if (ncols(pe_f) != pe_n)
+  {
+    ERROR("f has " + string(ncols(pe_f)) + " components, but the source ring has "
+          + string(pe_n) + " variables: f must go from C^n to C^n");
+  }
+  if (nvars(pe_RT) != pe_n)
+  {
+    ERROR("the target ring has " + string(nvars(pe_RT)) + " variables, it needs "
+          + string(pe_n) + " (one per component of f)");
+  }
 
+  //-- the first n-1 components: distinct variables; z = the remaining one
+  intvec pe_used = 0:pe_n;
+  intvec pe_sig = 0:(pe_n-1);
+  int pe_vi;
+  for (pe_i = 1; pe_i <= pe_n-1; pe_i++)
+  {
+    pe_vi = univariate(pe_f[pe_i]);
+    if (pe_vi <= 0) { pe_vi = 0; }
+    else { if (pe_f[pe_i] != var(pe_vi)) { pe_vi = 0; } }
+    if (pe_vi == 0)
+    {
+      ERROR("not in pre-normal form: component " + string(pe_i) + " of f, "
+            + string(pe_f[pe_i]) + ", is not a variable of the source ring");
+    }
+    if (pe_used[pe_vi]) { ERROR("not in pre-normal form: the first n-1 components of f must be distinct variables"); }
+    pe_used[pe_vi] = 1;
+    pe_sig[pe_i] = pe_vi;
+  }
+  int pe_iz = 0;
+  for (pe_i = 1; pe_i <= pe_n; pe_i++) { if (pe_used[pe_i] == 0) { pe_iz = pe_i; } }
+  poly pe_z = var(pe_iz);
+  poly pe_g = pe_f[pe_n];
+  if (jet(pe_g, 0) != 0)
+  {
+    print("//** warning: f(0) != 0 (constant term in the last component).");
+    print("//** The matrix is computed for the polynomial map, but it does not");
+    print("//** describe the germ of f at 0: subtract the constant to get it.");
+  }
 
+  //-- J = det(jacob(f)) in pre-normal form: c z^d + sum_(j<d) a_j(x) z^j
+  poly pe_J = det(jacob(pe_f));
+  if (pe_J == 0) { ERROR("det(jacob(f)) = 0: f is not finite. Verify input!"); }
+  if (jet(pe_J, 0) != 0) { ERROR("det(jacob(f))(0) != 0: f is a local diffeomorphism at 0 (no singularity)"); }
+  matrix pe_CJ = coeffs(pe_J, pe_z);
+  int pe_d = nrows(pe_CJ) - 1;
+  if (pe_d < 1)
+  {
+    ERROR("not in pre-normal form: det(jacob(f)) does not depend on " + string(pe_z));
+  }
+  if (deg(pe_CJ[pe_d+1,1]) != 0)
+  {
+    ERROR("not in pre-normal form: the coefficient of " + string(pe_z) + "^" + string(pe_d)
+          + " in det(jacob(f)) is " + string(pe_CJ[pe_d+1,1])
+          + ", not a constant (use presmatrix.lib)");
+  }
+  for (pe_j = 1; pe_j <= pe_d; pe_j++)
+  {
+    if (jet(pe_CJ[pe_j,1], 0) != 0)
+    {
+      ERROR("not in pre-normal form: det(jacob(f))(0," + string(pe_z) + ") is not c*"
+            + string(pe_z) + "^" + string(pe_d) + " (use presmatrixG10.lib)");
+    }
+  }
+  print("//Generators = 1," + string(pe_z) + ",...," + string(pe_z) + "^" + string(pe_d-1));
+  print("//Pre-normal form: J = det(jacob(f)) monic in " + string(pe_z) + " of degree "
+        + string(pe_d) + ": rows by polynomial division (no Groebner bases)");
 
-
+  //-- rows by division, then map to the target ring:
+  //-- source variable sig[i] -> target variable i, z -> 0
+  matrix pe_Ai = peDivRows(pe_J, pe_g, pe_iz);
+  setring pe_RT;
+  ideal pe_img;
+  for (pe_i = 1; pe_i <= pe_n; pe_i++) { pe_img[pe_i] = 0; }
+  for (pe_i = 1; pe_i <= pe_n-1; pe_i++) { pe_img[pe_sig[pe_i]] = var(pe_i); }
+  map pe_back = pe_S, pe_img;
+  matrix pe_Bt = pe_back(pe_Ai);
+  matrix pe_PM[pe_d][pe_d];
+  for (pe_r = 1; pe_r <= pe_d; pe_r++)          // row r of A = relation for z^(r-1)
+  {
+    for (pe_c = 1; pe_c <= pe_d; pe_c++) { pe_PM[pe_c, pe_r] = pe_Bt[pe_r, pe_c]; }
+    pe_PM[pe_r, pe_r] = pe_PM[pe_r, pe_r] + var(pe_n);
+  }
+  int pe_tms = rtimer - pe_t0;
+  system("--ticks-per-sec", pe_oldticks);
+  print("//Time = " + string(pe_tms div 1000) + "." + string((pe_tms mod 1000) div 100) + " sec");
+  return(pe_PM);
+}
+example
+{ "EXAMPLE:"; echo = 2;
+  ring r = 0,(x,y,z),ds;                     // source ring
+  ring R = 0,(X,Y,W),ds;                     // target ring
+  // interactively: ideal f = ...;  matrix PM = prescorank1(r, "f");
+  // (inside a proc, as here, give the components as a string)
+  // swallowtail: X = critical set, det(PM) = discriminant
+  matrix PM = prescorank1(r, "x, y, z^4+x*z+y*z^2");
+  print(PM);
+  det(PM);
+}
+///////////////////////////////////////////////////////////////////////////////

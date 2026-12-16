@@ -106,47 +106,31 @@ How to obtain the matrix of a presentation for this map?
 <br/>	
 $>$ LIB "prescorank1.lib";
 <br/>
-> ring r=0,(x,y,z),ds;
+
+ring r = 0,(x,y,z),ds;  ideal f = x, y, z^6+y*z+x*z^2;  ring R = 0,(x,y,Y),ds;
 <br/>
-> ideal f=x,y,z6+yz+xz2;
+matrix PM = prescorank1(r, "f"); 
 <br/>
-> prescorank1(f);
+//Generators = 1,z,...,z^4
+<br/>
+//Pre-normal form: J = det(jacob(f)) monic in z of degree 5: rows by polynomial division (no Groebner bases)
+<br/>
+//Time = 0.0 sec
+
+> print(PM);
+Y,    0,    0,    1/9xy,5/36y2,
+<br/>
+-5/6y,Y,    0,    2/9x2,7/18xy,
+<br/>
+-2/3x,-5/6y,Y,    0,    2/9x2,
+<br/>
+0,    -2/3x,-5/6y,Y,    0,
+<br/>
+0,    0,    -2/3x,-5/6y,Y
+
+
 <br/>
 
-//     PM
-<br/>
-//R^h------>R^h------>Ox------>0;  h = 5, R = Local target ring with variables:(x,y,Y).
-<br/>
-
-Y,     -5/6y, -2/3x,0,    0,    
-<br/>
-0,     Y,     -5/6y,-2/3x,0,    
-<br/>
-0,     0,     Y,    -5/6y,-2/3x,
-<br/>
-1/9xy, 2/9x2, 0,    Y,    -5/6y,
-<br/>
-5/36y2,7/18xy,2/9x2,0,    Y     
-<br/>
-
-//TOTAL TIME = 0 sec
-<br/>
-
-//To access the presentation matrix PM, type:  setring RT; PM; 
-<br/>
-$$PM=
-\left(
-\begin{array}{*{5}{c}}
-Y & -\frac{5}{6}y & -\frac{2}{3}x & 0 & 0 \\
-0 & Y & -\frac{5}{6}y & -\frac{2}{3}x & 0 \\
-0 & 0 & Y & -\frac{5}{6}y & -\frac{2}{3}x \\
-\frac{1}{9}xy & \frac{2}{9}x^{2} & 0 & Y & -\frac{5}{6}y \\
-\frac{5}{36}y^{2} & \frac{7}{18}xy & \frac{2}{9}x^{2} & 0 & Y
-\end{array}
-\right)
-$$
-> setring RT;
-<br/>
 > ideal F0=fitting(PM,0);F0;
 <br/>
 F0[1]=46656Y5+3125y6+22500xy4Y+43200x2y2Y2+13824x3Y3+256x5y2+1024x6Y
